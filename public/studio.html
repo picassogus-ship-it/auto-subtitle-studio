@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Auto Subtitle Studio — สร้างและปรับแต่ง Subtitle</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0b0e14" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&family=Kanit:wght@500;600;700&family=Noto+Sans+Thai:wght@400;600;700&family=Prompt:wght@400;500;600;700&family=Sarabun:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/studio.css" />
+</head>
+<body class="studio-body">
+  <!-- Consistent Studio Header -->
+  <header class="studio-header">
+    <div class="studio-header-inner">
+      <div class="header-left">
+        <a href="/" class="btn-back-welcome" title="กลับหน้าแรก">
+          ← หน้าแรก
+        </a>
+        <div class="studio-title-group">
+          <h1 class="studio-title">🎬 Auto Subtitle Studio</h1>
+          <span class="studio-subtitle">สร้างซับอัตโนมัติ • ปรับสไตล์ CapCut • ซิงก์ข้ามอุปกรณ์ไม่ต้องล็อกอิน</span>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="btn-open-lan" class="header-pill-btn">
+          📱 เปิดบน iPad / มือถือ
+        </button>
+        <button type="button" id="btn-open-settings" class="header-pill-btn">
+          <span id="api-key-dot" class="status-dot"></span>
+          <span id="api-key-label">ตั้งค่า Gemini API</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="studio-main">
+    <!-- LEFT COLUMN: Section 1 (Upload) + Section 2 (Editor) -->
+    <div class="studio-col">
+      <!-- SECTION 1: COMPACT UPLOAD -->
+      <section class="section-card" aria-labelledby="sec1-title">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-num">1</span>
+            <div>
+              <h2 id="sec1-title" class="section-title">อัปโหลดไฟล์เสียง / วิดีโอ</h2>
+              <div class="section-hint">รองรับ .mp3 / .mp4 / .MOV / .HEVC • คลิกเลือกหรือลากไฟล์มาวางได้เลย</div>
+            </div>
+          </div>
+          <button type="button" id="btn-load-sample" class="btn btn-ghost btn-sm">
+            ⚡ ลองไฟล์ตัวอย่าง
+          </button>
+        </div>
+
+        <input
+          type="file"
+          id="file-input"
+          class="sr-only"
+          accept=".mp3,.mp4,.mov,.MOV,.hevc,.HEVC,.m4a,.wav,audio/*,video/*"
+        />
+
+        <div id="upload-dropzone" class="upload-dropzone" role="button" tabindex="0" aria-label="อัปโหลดหรือลากไฟล์มาวาง">
+          <div class="upload-left">
+            <div class="upload-icon-box" aria-hidden="true">⬆️</div>
+            <div class="upload-copy">
+              <div class="upload-primary-text">ลากไฟล์มาวางที่นี่ หรือกดปุ่มอัปโหลด</div>
+              <div class="upload-sub-text">รองรับ .mp3, .mp4, .MOV, .HEVC (สูงสุด 350 MB)</div>
+            </div>
+          </div>
+          <div class="upload-right-actions">
+            <button type="button" id="btn-browse-file" class="btn btn-secondary btn-sm">
+              เลือกไฟล์
+            </button>
+          </div>
+        </div>
+
+        <div id="selected-file-bar" class="file-chip-bar hidden">
+          <div class="file-chip-name">
+            <span id="selected-file-ext" class="badge-ext">MP3</span>
+            <span id="selected-file-name">filename.mp3</span>
+          </div>
+          <span id="selected-file-size" class="section-hint">0 KB</span>
+        </div>
+
+        <div class="upload-controls-row">
+          <div class="upload-select-group">
+            <select id="language-select" class="compact-select" aria-label="ภาษาในการถอดเสียง">
+              <option value="auto">🌐 อัตโนมัติ (ไทย/อังกฤษ)</option>
+              <option value="th">🇹🇭 ภาษาไทย</option>
+              <option value="en">🇬🇧 English</option>
+            </select>
+            <select id="model-select" class="compact-select" aria-label="โมเดล Gemini">
+              <option value="gemini-4-hydrogen">Gemini 4 Hydrogen (แนะนำ)</option>
+              <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (เร็วมาก)</option>
+              <option value="gemini-4-neon">Gemini 4 Neon (แม่นยำสูงสุด)</option>
+            </select>
+          </div>
+
+          <button type="button" id="btn-generate-sub" class="btn btn-primary" disabled>
+            ✨ สร้าง Subtitle อัตโนมัติ
+          </button>
+        </div>
+
+        <div id="transcribe-progress" class="transcribe-progress hidden" role="status">
+          <div class="spinner" aria-hidden="true"></div>
+          <span id="transcribe-status-text">กำลังอัปโหลดและถอดเสียงด้วย Gemini AI...</span>
+        </div>
+      </section>
+
+      <!-- SECTION 2: SUBTITLE EDITOR -->
+      <section class="section-card" aria-labelledby="sec2-title">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-num">2</span>
+            <div>
+              <h2 id="sec2-title" class="section-title">แก้ไขและจัดเรียงข้อความ Subtitle</h2>
+              <div class="section-hint">
+                เริ่มต้นบรรทัดละ 3–4 คำอ่านง่าย • แก้ไข เพิ่ม ลบ หรือลากสลับตำแหน่งได้
+              </div>
+            </div>
+          </div>
+          <span id="cue-count-badge" class="control-value-tag">0 บรรทัด</span>
+        </div>
+
+        <div class="editor-toolbar">
+          <div class="editor-tools-left">
+            <button type="button" id="btn-add-cue" class="btn btn-secondary btn-sm">
+              + เพิ่มบรรทัด
+            </button>
+            <button type="button" id="btn-rebalance" class="btn btn-ghost btn-sm" title="แบ่งคำใหม่ให้อัตโนมัติไม่เกิน 3-4 คำต่อบรรทัด">
+              ✂️ จัดใหม่ 3–4 คำ
+            </button>
+          </div>
+          <div class="editor-tools-right">
+            <input
+              type="search"
+              id="search-cues"
+              class="search-input"
+              placeholder="🔍 ค้นหาคำในซับ..."
+              aria-label="ค้นหาคำในซับ"
+            />
+          </div>
+        </div>
+
+        <div id="subtitle-list" class="subtitle-list">
+          <div class="empty-editor-state">
+            <div style="font-size: 1.8rem;">💬</div>
+            <p>ยังไม่มีข้อความ Subtitle — อัปโหลดไฟล์ด้านบน หรือกด <strong>"ลองไฟล์ตัวอย่าง"</strong> เพื่อเริ่มใช้งานได้ทันที</p>
+            <button type="button" id="btn-empty-add" class="btn btn-secondary btn-sm">+ สร้างบรรทัดแรกเอง</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- RIGHT COLUMN: Section 3 (Live Preview, Style, Save & Download) + Section 4 (Latest Info & Synced History) -->
+    <div class="studio-col">
+      <!-- SECTION 3: CUSTOMIZATION & LIVE PREVIEW -->
+      <section class="section-card" aria-labelledby="sec3-title">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-num">3</span>
+            <div>
+              <h2 id="sec3-title" class="section-title">ปรับแต่งสไตล์และขนาดเฟรม</h2>
+              <div class="section-hint">พรีวิวสดแบบ CapCut • กดบันทึกก่อนดาวน์โหลด .SRT / .ASS</div>
+            </div>
+          </div>
+          <div class="preset-strip" aria-label="พรีเซ็ตด่วน">
+            <button type="button" class="preset-chip" data-preset="capcut-yellow">เหลือง CapCut</button>
+            <button type="button" class="preset-chip" data-preset="clean-box">กล่องดำ</button>
+            <button type="button" class="preset-chip" data-preset="neon-pop">นีออน</button>
+            <button type="button" class="preset-chip" data-preset="cinema-clean">คลีน</button>
+          </div>
+        </div>
+
+        <!-- Live Preview Canvas -->
+        <div class="preview-stage-wrapper">
+          <div class="preview-viewport">
+            <div id="video-frame-box" class="video-frame-box ratio-9-16">
+              <span id="ratio-watermark" class="ratio-watermark">9:16 • 1080×1920</span>
+              <video id="preview-video" class="preview-video-el hidden" playsinline></video>
+              <audio id="preview-audio" class="hidden"></audio>
+              <div id="preview-audio-backdrop" class="preview-audio-backdrop">
+                <div id="wave-bars" class="wave-bars" aria-hidden="true">
+                  <span></span><span></span><span></span><span></span><span></span><span></span>
+                </div>
+                <span id="preview-stage-label" style="font-size: 0.78rem;">พรีวิวกรอบวิดีโอ &amp; สไตล์ซับ</span>
+              </div>
+              <div id="subtitle-overlay-layer" class="subtitle-overlay-layer pos-bottom">
+                <span id="subtitle-preview-text" class="subtitle-preview-text">ตัวอย่างข้อความซับ</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="preview-playback-bar">
+            <button type="button" id="btn-play-toggle" class="icon-btn" title="เล่น / หยุดชั่วคราว">▶</button>
+            <input type="range" id="playback-scrubber" class="playback-scrubber" min="0" max="15" step="0.05" value="0" />
+            <span id="playback-time" class="playback-time">00:00 / 00:15</span>
+            <select id="position-select" class="compact-select" style="padding: 4px 8px; font-size: 0.74rem;" title="ตำแหน่งซับ">
+              <option value="bottom">ตำแหน่ง: ล่าง</option>
+              <option value="middle">ตำแหน่ง: กลาง</option>
+              <option value="top">ตำแหน่ง: บน</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 4 Social Media Aspect Ratios -->
+        <div class="control-block">
+          <div class="control-label-row">
+            <span class="control-label">ขนาด Frame Video (Social Media)</span>
+            <span id="aspect-label-tag" class="control-value-tag">9:16 (1080×1920)</span>
+          </div>
+          <div class="ratio-grid" id="ratio-grid">
+            <button type="button" class="ratio-btn" data-ratio="1:1">
+              <strong>1:1</strong>
+              <span>Square / IG</span>
+            </button>
+            <button type="button" class="ratio-btn" data-ratio="4:5">
+              <strong>4:5</strong>
+              <span>IG Portrait</span>
+            </button>
+            <button type="button" class="ratio-btn active" data-ratio="9:16">
+              <strong>9:16</strong>
+              <span>TikTok / Reels</span>
+            </button>
+            <button type="button" class="ratio-btn" data-ratio="16:9">
+              <strong>16:9</strong>
+              <span>YouTube</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Font Family & Font Size -->
+        <div class="control-block">
+          <div class="font-controls-grid">
+            <div>
+              <div class="control-label-row">
+                <label for="font-family-select" class="control-label">รูปแบบฟอนต์</label>
+              </div>
+              <select id="font-family-select" class="compact-select" style="width: 100%;">
+                <option value="Prompt">Prompt (ทันสมัย อ่านง่าย)</option>
+                <option value="Kanit">Kanit (หนา เด่น สไตล์โซเชียล)</option>
+                <option value="Noto Sans Thai">Noto Sans Thai (คลีน มาตรฐาน)</option>
+                <option value="IBM Plex Sans Thai">IBM Plex Sans Thai (คมชัด โปร)</option>
+                <option value="Sarabun">Sarabun (สุภาพ อ่านสบาย)</option>
+              </select>
+            </div>
+            <div>
+              <div class="control-label-row">
+                <label for="font-size-slider" class="control-label">ขนาด Font</label>
+                <span id="font-size-val" class="control-value-tag">30 px</span>
+              </div>
+              <input type="range" id="font-size-slider" class="range-slider" min="16" max="58" step="1" value="30" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 Toggleable Style Cards: Color, Stroke, CapCut Shadow, Background + Opacity -->
+        <div class="style-toggle-grid">
+          <!-- 1. Text Color -->
+          <div id="card-color" class="style-feature-card enabled">
+            <div class="feature-card-head">
+              <span class="feature-card-title">🎨 สีตัวอักษร</span>
+              <label class="switch">
+                <span id="lbl-use-color">ใช้</span>
+                <input type="checkbox" id="toggle-color" checked />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <div id="body-color" class="feature-body">
+              <div class="color-row">
+                <input type="color" id="input-text-color" class="color-picker" value="#FFFFFF" />
+                <div class="swatch-list">
+                  <button type="button" class="swatch" data-target="textColor" data-val="#FFFFFF" style="background:#FFFFFF" title="ขาว"></button>
+                  <button type="button" class="swatch" data-target="textColor" data-val="#FFE600" style="background:#FFE600" title="เหลือง CapCut"></button>
+                  <button type="button" class="swatch" data-target="textColor" data-val="#38BDF8" style="background:#38BDF8" title="ฟ้า"></button>
+                  <button type="button" class="swatch" data-target="textColor" data-val="#4ADE80" style="background:#4ADE80" title="เขียวมิ้นต์"></button>
+                  <button type="button" class="swatch" data-target="textColor" data-val="#FB7185" style="background:#FB7185" title="ชมพูคอรัล"></button>
+                </div>
+              </div>
+              <span class="section-hint">ปิดสวิตช์ = ใช้สีขาวมาตรฐาน</span>
+            </div>
+          </div>
+
+          <!-- 2. Text Stroke / Outline -->
+          <div id="card-stroke" class="style-feature-card enabled">
+            <div class="feature-card-head">
+              <span class="feature-card-title">✏️ ขอบตัวหนังสือ</span>
+              <label class="switch">
+                <span id="lbl-use-stroke">ใช้</span>
+                <input type="checkbox" id="toggle-stroke" checked />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <div id="body-stroke" class="feature-body">
+              <div class="color-row">
+                <input type="color" id="input-stroke-color" class="color-picker" value="#000000" />
+                <div class="swatch-list">
+                  <button type="button" class="swatch" data-target="strokeColor" data-val="#000000" style="background:#000000" title="ดำ"></button>
+                  <button type="button" class="swatch" data-target="strokeColor" data-val="#1E1B4B" style="background:#1E1B4B" title="กรมท่า"></button>
+                  <button type="button" class="swatch" data-target="strokeColor" data-val="#DC2626" style="background:#DC2626" title="แดง"></button>
+                  <button type="button" class="swatch" data-target="strokeColor" data-val="#6366F1" style="background:#6366F1" title="ม่วงคราม"></button>
+                </div>
+              </div>
+              <div class="mini-slider-row">
+                <span>ความหนา: <strong id="stroke-width-val">3px</strong></span>
+                <input type="range" id="input-stroke-width" min="1" max="10" step="0.5" value="3" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. CapCut-style Drop Shadow -->
+          <div id="card-shadow" class="style-feature-card enabled">
+            <div class="feature-card-head">
+              <span class="feature-card-title">🌑 เงา (สไตล์ CapCut)</span>
+              <label class="switch">
+                <span id="lbl-use-shadow">ใช้</span>
+                <input type="checkbox" id="toggle-shadow" checked />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <div id="body-shadow" class="feature-body">
+              <div class="color-row">
+                <input type="color" id="input-shadow-color" class="color-picker" value="#000000" />
+                <span class="section-hint">สีเงา + ความฟุ้ง + ระยะ</span>
+              </div>
+              <div class="mini-slider-row">
+                <span>ความฟุ้ง: <strong id="shadow-blur-val">10px</strong></span>
+                <input type="range" id="input-shadow-blur" min="0" max="28" step="1" value="10" />
+              </div>
+              <div class="mini-slider-row">
+                <span>ระยะห่าง: <strong id="shadow-offset-val">4px</strong></span>
+                <input type="range" id="input-shadow-offset" min="0" max="14" step="1" value="4" />
+              </div>
+              <div class="mini-slider-row">
+                <span>ความเข้มเงา: <strong id="shadow-opacity-val">75%</strong></span>
+                <input type="range" id="input-shadow-opacity" min="10" max="100" step="5" value="75" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 4. Subtitle Background & Opacity -->
+          <div id="card-bg" class="style-feature-card">
+            <div class="feature-card-head">
+              <span class="feature-card-title">📦 พื้นหลังซับ</span>
+              <label class="switch">
+                <span id="lbl-use-bg">ไม่ใช้</span>
+                <input type="checkbox" id="toggle-bg" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <div id="body-bg" class="feature-body disabled">
+              <div class="color-row">
+                <input type="color" id="input-bg-color" class="color-picker" value="#000000" />
+                <div class="swatch-list">
+                  <button type="button" class="swatch" data-target="bgColor" data-val="#000000" style="background:#000000" title="ดำ"></button>
+                  <button type="button" class="swatch" data-target="bgColor" data-val="#1E293B" style="background:#1E293B" title="เทาเข้ม"></button>
+                  <button type="button" class="swatch" data-target="bgColor" data-val="#FFFFFF" style="background:#FFFFFF" title="ขาว"></button>
+                  <button type="button" class="swatch" data-target="bgColor" data-val="#6366F1" style="background:#6366F1" title="ม่วงคราม"></button>
+                </div>
+              </div>
+              <div class="mini-slider-row">
+                <span>ความเข้มพื้นหลัง: <strong id="bg-opacity-val">65%</strong></span>
+                <input type="range" id="input-bg-opacity" min="10" max="100" step="5" value="65" />
+              </div>
+              <div class="mini-slider-row">
+                <span>ความมนมุม: <strong id="bg-radius-val">10px</strong></span>
+                <input type="range" id="input-bg-radius" min="0" max="24" step="1" value="10" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Save Before Download Guard -->
+        <div class="save-download-box">
+          <div id="save-status-banner" class="save-status-banner">
+            <span>⚠️</span>
+            <span id="save-status-text">กรุณากดบันทึกก่อนดาวน์โหลดไฟล์ .SRT / .ASS</span>
+          </div>
+          <div class="save-actions-row">
+            <button type="button" id="btn-save-project" class="btn btn-success">
+              💾 บันทึกก่อนโหลด
+            </button>
+            <button type="button" id="btn-download-srt" class="btn btn-primary" disabled title="ต้องกดบันทึกก่อนจึงจะดาวน์โหลดได้">
+              ⬇ โหลด .SRT
+            </button>
+            <button type="button" id="btn-download-ass" class="btn btn-secondary" disabled title="ต้องกดบันทึกก่อนจึงจะดาวน์โหลดได้">
+              ⬇ โหลด .ASS (ติดสไตล์)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 4: LATEST DOWNLOAD INFO & SYNCED HISTORY -->
+      <section class="section-card" aria-labelledby="sec4-title">
+        <div class="section-head">
+          <div class="section-title-wrap">
+            <span class="section-num">4</span>
+            <div>
+              <h2 id="sec4-title" class="section-title">ข้อมูลไฟล์ล่าสุด &amp; คลังซิงก์ข้ามเครื่อง</h2>
+              <div class="section-hint">ซิงก์อัตโนมัติทุกอุปกรณ์ไม่ต้องล็อกอิน • ลบเพื่อเคลียร์พื้นที่ได้</div>
+            </div>
+          </div>
+          <button type="button" id="btn-sync-now" class="btn btn-ghost btn-sm" title="ดึงข้อมูลล่าสุดจากเซิร์ฟเวอร์">
+            🔄 ซิงก์ตอนนี้
+          </button>
+        </div>
+
+        <!-- Latest Downloaded File Spotlight -->
+        <div class="latest-download-card">
+          <div class="latest-icon" aria-hidden="true">🎧</div>
+          <div class="latest-info">
+            <div class="latest-label">เสียง / วิดีโอล่าสุดที่ดาวน์โหลด</div>
+            <div id="latest-dl-filename" class="latest-filename">ยังไม่มีประวัติการดาวน์โหลด</div>
+            <div id="latest-dl-meta" class="latest-meta">เมื่อคุณกดดาวน์โหลด .SRT หรือ .ASS ระบบจะบันทึกและแสดงที่นี่ทันที</div>
+          </div>
+        </div>
+
+        <!-- Storage Usage & Delete All Button -->
+        <div class="storage-bar-row">
+          <span id="storage-usage-text">งานที่บันทึกไว้: 0 รายการ • พื้นที่ใช้ไป 0 KB</span>
+          <button type="button" id="btn-delete-all" class="btn btn-danger-outline btn-sm" disabled>
+            🗑 ลบทั้งหมด (เคลียร์พื้นที่)
+          </button>
+        </div>
+
+        <!-- Synced Projects List -->
+        <div id="history-list" class="history-list">
+          <div class="section-hint" style="text-align:center; padding: 14px 0;">
+            ยังไม่มีงานที่บันทึกไว้ — เมื่อคุณกดบันทึกในส่วนที่ 3 งานจะถูกเก็บและซิงก์ข้ามเครื่องที่นี่
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- MODAL 1: Confirm Delete All -->
+  <div id="modal-delete-all" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-del-title">
+    <div class="modal-card">
+      <h3 id="modal-del-title" class="modal-title">⚠️ ยืนยันการลบข้อมูลทั้งหมด?</h3>
+      <p id="modal-del-desc" class="modal-desc">
+        คุณกำลังจะลบไฟล์สื่อที่บันทึกไว้ โปรเจกต์คำบรรยาย และประวัติการดาวน์โหลดทั้งหมดออกจากระบบเพื่อเคลียร์พื้นที่ การกระทำนี้ไม่สามารถกู้คืนได้
+      </p>
+      <div class="modal-footer">
+        <button type="button" id="btn-cancel-delete-all" class="btn btn-secondary">ยกเลิก</button>
+        <button type="button" id="btn-confirm-delete-all" class="btn btn-danger">ยืนยัน ลบทั้งหมด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Gemini API Settings -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-set-title">
+    <div class="modal-card">
+      <h3 id="modal-set-title" class="modal-title">⚙️ ตั้งค่า Gemini API</h3>
+      <p class="modal-desc">
+        ใส่ Gemini API Key เพียงครั้งเดียว ระบบจะบันทึกไว้ที่เซิร์ฟเวอร์เพื่อให้ทั้งคอมพิวเตอร์ iPad และโทรศัพท์ใช้งานถอดเสียงได้ทันทีโดยไม่ต้องกรอกซ้ำ
+      </p>
+      <div class="modal-field">
+        <label for="input-api-key">Gemini API Key <span id="api-key-current-hint" class="section-hint"></span></label>
+        <input type="password" id="input-api-key" class="modal-input" placeholder="AIzaSy..." autocomplete="off" />
+      </div>
+      <div class="modal-field">
+        <label for="input-default-model">โมเดลเริ่มต้น</label>
+        <select id="input-default-model" class="modal-input">
+          <option value="gemini-4-hydrogen">Gemini 4 Hydrogen — เร็วและแม่นยำ (แนะนำ)</option>
+          <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite — เร็วและประหยัดที่สุด</option>
+          <option value="gemini-4-neon">Gemini 4 Neon — แม่นยำสูงสุด</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-close-settings" class="btn btn-ghost">ปิด</button>
+        <button type="button" id="btn-save-settings" class="btn btn-primary">บันทึกการตั้งค่า</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Connect iPad / Mobile (Cross-Device Sync without Login) -->
+  <div id="modal-lan" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-lan-title">
+    <div class="modal-card">
+      <h3 id="modal-lan-title" class="modal-title">📱 เปิดใช้งานและซิงก์บน iPad / โทรศัพท์</h3>
+      <p class="modal-desc">
+        เชื่อมต่อ iPad หรือโทรศัพท์เข้ากับ <strong>Wi-Fi เดียวกัน</strong> แล้วเปิดลิงก์ด้านล่างใน Safari หรือ Chrome — ข้อมูลไฟล์ล่าสุด งานที่บันทึก และประวัติทั้งหมดจะซิงก์กันอัตโนมัติโดยไม่ต้องล็อกอิน!
+      </p>
+      <div class="lan-url-box">
+        <span id="lan-url-text">http://localhost:8080</span>
+        <button type="button" id="btn-copy-lan" class="btn btn-secondary btn-sm">คัดลอก</button>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-close-lan" class="btn btn-primary">เข้าใจแล้ว</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="module" src="/js/studio.js"></script>
+</body>
+</html>

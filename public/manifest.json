@@ -1,0 +1,10 @@
+{
+  "name": "Auto Subtitle Studio",
+  "short_name": "AutoSub",
+  "description": "ระบบสร้าง Subtitle อัตโนมัติ พร้อมปรับแต่งสไตล์ CapCut และดาวน์โหลด .SRT / .ASS",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#6366f1",
+  "lang": "th"
+}

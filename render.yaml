@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: auto-subtitle-studio
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: GEMINI_API_KEY
+        sync: false

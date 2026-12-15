@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Auto Subtitle Studio — ยินดีต้อนรับ</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#0d1117" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/welcome.css" />
+</head>
+<body class="welcome-body">
+  <div id="bg-layer" class="welcome-bg-layer"></div>
+  <div id="orb-1" class="aurora-orb aurora-orb-1"></div>
+  <div id="orb-2" class="aurora-orb aurora-orb-2"></div>
+  <div id="orb-3" class="aurora-orb aurora-orb-3"></div>
+  <canvas id="living-canvas" aria-hidden="true"></canvas>
+
+  <!-- Top Bar -->
+  <header class="welcome-topbar">
+    <div class="brand-mark">
+      <div class="brand-icon" aria-hidden="true">🎬</div>
+      <span>Auto Subtitle Studio</span>
+    </div>
+    <div class="date-chip" id="date-chip">
+      <span class="live-dot"></span>
+      <span id="date-text">กำลังตรวจสอบวันและเทศกาล...</span>
+    </div>
+  </header>
+
+  <!-- Main Living Hero -->
+  <main class="welcome-hero">
+    <div id="hero-emblem" class="hero-emblem" aria-hidden="true">✨</div>
+    <div id="hero-eyebrow" class="hero-eyebrow">AUTO SUBTITLE STUDIO</div>
+    <h1 id="hero-title" class="hero-title">พร้อมสร้างซับอัตโนมัติแล้วหรือยัง?</h1>
+    <p id="hero-subtitle" class="hero-subtitle">
+      อัปโหลดไฟล์เสียงหรือวิดีโอ แบ่งคำ 3-4 คำอ่านง่าย ปรับสไตล์แบบ CapCut และดาวน์โหลด .SRT / .ASS ได้ทันที
+    </p>
+
+    <div class="cta-wrap">
+      <a href="/studio" class="btn-start-cta" id="btn-start-studio">
+        <span>มาเริ่มเลยพวก!</span>
+        <span class="cta-arrow" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M5 12h14"></path>
+            <path d="m12 5 7 7-7 7"></path>
+          </svg>
+        </span>
+      </a>
+    </div>
+
+    <div class="quick-pills" aria-label="ความสามารถเด่น">
+      <span class="quick-pill">🎙️ รองรับ .mp3 / .mp4 / .MOV / .HEVC</span>
+      <span class="quick-pill">✂️ แบ่งคำอัตโนมัติ 3–4 คำ/บรรทัด</span>
+      <span class="quick-pill">🎨 สไตล์ CapCut • 1:1 / 4:5 / 9:16 / 16:9</span>
+      <span class="quick-pill">🔄 ซิงก์ข้ามคอม iPad มือถือ ไม่ต้องล็อกอิน</span>
+    </div>
+  </main>
+
+  <!-- Footer: Theme Explanation Note + Optional Preview Switcher -->
+  <footer class="welcome-footer">
+    <div class="theme-info-note" role="status" aria-live="polite">
+      <div id="theme-info-emoji" class="theme-info-emoji">✨</div>
+      <div class="theme-info-text">
+        <div id="theme-info-title" class="theme-info-title">ธีมวันนี้</div>
+        <div id="theme-info-desc" class="theme-info-desc">เปลี่ยนดีไซน์อัตโนมัติตามวันสำคัญและเทศกาล</div>
+      </div>
+    </div>
+
+    <div class="preview-controls">
+      <label for="theme-preview-select" class="sr-only">ลองดูธีมวันสำคัญ</label>
+      <select id="theme-preview-select" class="theme-select" title="ลองดูตัวอย่างธีมเทศกาลและวันสำคัญ">
+        <option value="auto">📅 ธีมตามวันจริงวันนี้</option>
+        <option value="creator-birthday">🎂 23 มกราคม — วันเกิดผู้สร้างระบบ</option>
+        <option value="new-year">🎆 1 มกราคม — วันขึ้นปีใหม่</option>
+        <option value="chinese-new-year">🏮 เทศกาลตรุษจีน</option>
+        <option value="valentine">💖 14 กุมภาพันธ์ — วันวาเลนไทน์</option>
+        <option value="songkran">💦 13 เมษายน — เทศกาลสงกรานต์</option>
+        <option value="mothers-day">🤍 12 สิงหาคม — วันแม่แห่งชาติ</option>
+        <option value="halloween">🎃 31 ตุลาคม — เทศกาลฮาโลวีน</option>
+        <option value="loy-krathong">🪔 เทศกาลลอยกระทง</option>
+        <option value="fathers-day">💛 5 ธันวาคม — วันพ่อแห่งชาติ</option>
+        <option value="christmas">🎄 25 ธันวาคม — เทศกาลคริสต์มาส</option>
+        <option value="year-end">🥂 31 ธันวาคม — ส่งท้ายปีเก่า</option>
+      </select>
+      <button id="btn-reset-today" type="button" class="btn-reset-today hidden">กลับสู่วันนี้</button>
+    </div>
+  </footer>
+
+  <script type="module" src="/js/welcome.js"></script>
+</body>
+</html>

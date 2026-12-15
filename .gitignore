@@ -1,0 +1,6 @@
+# Local secrets & runtime data
+.env
+data/
+__pycache__/
+*.pyc
+.DS_Store
