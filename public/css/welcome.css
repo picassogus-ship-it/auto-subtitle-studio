@@ -7,6 +7,7 @@
   flex-direction: column;
   justify-content: space-between;
   background: #080c17;
+  color: #f4f7fb;
   transition: background 0.8s ease;
 }
 

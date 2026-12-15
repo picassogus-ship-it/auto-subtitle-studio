@@ -358,9 +358,10 @@ export function generateASS(subtitles, styleInput = {}, title = "Auto Subtitle S
   const st = { ...DEFAULT_STYLE, ...styleInput };
   const res = ASPECT_RESOLUTIONS[st.aspectRatio] || ASPECT_RESOLUTIONS["9:16"];
 
-  // Scale preview font size cleanly to 1080p/1920p PlayRes
+  // Scale preview font size cleanly to 1080p/1920p PlayRes (supports 0px)
   const scaleFactor = res.width / 360;
-  const assFontSize = Math.round((Number(st.fontSize) || 30) * scaleFactor * 0.85);
+  const rawFontSize = st.fontSize === 0 ? 0 : Math.max(0, Number(st.fontSize) || 30);
+  const assFontSize = Math.round(rawFontSize * scaleFactor * 0.85);
 
   const primaryColour = hexToAssColor(st.useColor ? st.textColor : "#FFFFFF", 100);
   const outlineColour = st.useBg

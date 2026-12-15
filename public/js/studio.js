@@ -112,6 +112,7 @@ const el = {
   ratioGrid: document.getElementById("ratio-grid"),
   fontFamilySelect: document.getElementById("font-family-select"),
   fontSizeSlider: document.getElementById("font-size-slider"),
+  fontSizeNumber: document.getElementById("font-size-number"),
   fontSizeVal: document.getElementById("font-size-val"),
 
   // Style toggles & inputs
@@ -272,6 +273,7 @@ function applyStyleControlsFromState() {
   // Font & position
   el.fontFamilySelect.value = st.fontFamily;
   el.fontSizeSlider.value = st.fontSize;
+  if (el.fontSizeNumber) el.fontSizeNumber.value = st.fontSize;
   el.fontSizeVal.textContent = `${st.fontSize} px`;
   el.positionSelect.value = st.position;
 
@@ -336,10 +338,12 @@ function renderLivePreview() {
   const subEl = el.subtitlePreviewText;
   subEl.textContent = previewText || " ";
 
-  // Responsive preview scaling inside the preview frame
-  const scaledFontPx = Math.max(13, Math.round(Number(st.fontSize) * 0.68));
+  // Responsive preview scaling inside the preview frame (supports 0px cleanly)
+  const rawSize = Math.max(0, Number(st.fontSize) || 0);
+  const scaledFontPx = rawSize === 0 ? 0 : Math.max(2, Math.round(rawSize * 0.68));
   subEl.style.fontFamily = `"${st.fontFamily}", "Noto Sans Thai", sans-serif`;
   subEl.style.fontSize = `${scaledFontPx}px`;
+  subEl.style.visibility = rawSize === 0 ? "hidden" : "visible";
   subEl.style.fontWeight = "700";
   subEl.style.color = st.useColor ? st.textColor : "#FFFFFF";
 
@@ -1268,11 +1272,23 @@ function bindEvents() {
     markDirty();
   });
   el.fontSizeSlider.addEventListener("input", () => {
-    state.style.fontSize = Number(el.fontSizeSlider.value);
-    el.fontSizeVal.textContent = `${state.style.fontSize} px`;
+    const val = Math.max(0, Math.min(72, Number(el.fontSizeSlider.value) || 0));
+    state.style.fontSize = val;
+    if (el.fontSizeNumber) el.fontSizeNumber.value = val;
+    el.fontSizeVal.textContent = `${val} px`;
     renderLivePreview();
     markDirty();
   });
+  if (el.fontSizeNumber) {
+    el.fontSizeNumber.addEventListener("input", () => {
+      const val = Math.max(0, Math.min(72, Number(el.fontSizeNumber.value) || 0));
+      state.style.fontSize = val;
+      el.fontSizeSlider.value = val;
+      el.fontSizeVal.textContent = `${val} px`;
+      renderLivePreview();
+      markDirty();
+    });
+  }
   el.positionSelect.addEventListener("change", () => {
     state.style.position = el.positionSelect.value;
     renderLivePreview();
