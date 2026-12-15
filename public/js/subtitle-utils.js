@@ -210,18 +210,38 @@ export function countWords(text) {
 }
 
 /**
- * Re-split subtitle cues so every line is natural & max 3-4 words
+ * Re-split & regroup subtitle cues so every line is natural & max 2-5 words
  */
 export function rebalanceSubtitles(subtitles, maxWords = 4) {
+  const limit = Math.max(2, Math.min(5, Number(maxWords) || 4));
+  const cleanCues = subtitles.filter((c) => String(c.text || "").trim().length > 0);
+  if (cleanCues.length === 0) return [];
+
+  // Step 1: Merge contiguous cues (small gap <= 0.45s) into speech phrases first
+  // so increasing limit (e.g. 2 -> 5 words) regroups cleanly, and decreasing (5 -> 2) splits cleanly
+  const phrases = [];
+  for (const cue of cleanCues) {
+    const start = Number(cue.start) || 0;
+    const end = Math.max(start + 0.2, Number(cue.end) || start + 1.5);
+    const text = String(cue.text || "").trim();
+    const prev = phrases[phrases.length - 1];
+    if (prev && start - prev.end <= 0.45) {
+      const needsSpace = /[A-Za-z0-9]$/.test(prev.text) && /^[A-Za-z0-9]/.test(text);
+      prev.text = prev.text + (needsSpace ? " " : " ") + text;
+      prev.end = Math.max(prev.end, end);
+    } else {
+      phrases.push({ start, end, text });
+    }
+  }
+
   const result = [];
   let seq = 1;
 
-  for (const cue of subtitles) {
-    const cleanText = String(cue.text || "").trim();
-    if (!cleanText) continue;
-
-    // Collect full token segments preserving spaces/punctuation cleanly
+  // Step 2: Split each phrase into natural chunks of up to `limit` words
+  for (const phrase of phrases) {
+    const cleanText = phrase.text.replace(/\s+/g, " ").trim();
     let chunks = [];
+
     if (thaiSegmenter) {
       const segments = Array.from(thaiSegmenter.segment(cleanText));
       let currentChunk = "";
@@ -229,7 +249,7 @@ export function rebalanceSubtitles(subtitles, maxWords = 4) {
 
       for (const seg of segments) {
         if (seg.isWordLike) {
-          if (currentWordCount >= maxWords && currentChunk.trim()) {
+          if (currentWordCount >= limit && currentChunk.trim()) {
             chunks.push(currentChunk.trim());
             currentChunk = seg.segment;
             currentWordCount = 1;
@@ -244,12 +264,12 @@ export function rebalanceSubtitles(subtitles, maxWords = 4) {
       if (currentChunk.trim()) {
         chunks.push(currentChunk.trim());
       }
-      // Avoid tiny 1-word trailing orphan if previous chunk can absorb or split evenly
-      if (chunks.length >= 2 && countWords(chunks[chunks.length - 1]) === 1) {
+      // Balance trailing 1-word orphan if limit >= 3
+      if (limit >= 3 && chunks.length >= 2 && countWords(chunks[chunks.length - 1]) === 1) {
         const last = chunks.pop();
         const prev = chunks.pop();
         const combined = prev + (/[A-Za-z0-9]$/.test(prev) ? " " : "") + last;
-        if (countWords(combined) <= maxWords + 1) {
+        if (countWords(combined) <= limit) {
           chunks.push(combined);
         } else {
           chunks.push(prev, last);
@@ -257,29 +277,33 @@ export function rebalanceSubtitles(subtitles, maxWords = 4) {
       }
     } else {
       const words = cleanText.split(/\s+/).filter(Boolean);
-      for (let i = 0; i < words.length; i += maxWords) {
-        chunks.push(words.slice(i, i + maxWords).join(" "));
+      for (let i = 0; i < words.length; i += limit) {
+        chunks.push(words.slice(i, i + limit).join(" "));
       }
     }
 
     if (chunks.length <= 1) {
-      result.push({ ...cue, id: cue.id || `cue_${Date.now()}_${seq++}` });
+      result.push({
+        id: `cue_${Date.now()}_${seq++}`,
+        start: Number(phrase.start.toFixed(2)),
+        end: Number(phrase.end.toFixed(2)),
+        text: chunks[0] || cleanText,
+      });
       continue;
     }
 
-    const start = Number(cue.start) || 0;
-    const end = Math.max(start + 0.4, Number(cue.end) || start + 2);
-    const totalDuration = end - start;
+    const totalDuration = Math.max(0.4, phrase.end - phrase.start);
     const totalChars = chunks.reduce((acc, c) => acc + Math.max(1, c.length), 0);
 
-    let cursor = start;
+    let cursor = phrase.start;
     chunks.forEach((chunk, idx) => {
       const ratio = Math.max(1, chunk.length) / totalChars;
-      const chunkEnd = idx === chunks.length - 1 ? end : Number((cursor + totalDuration * ratio).toFixed(2));
+      const chunkEnd =
+        idx === chunks.length - 1 ? phrase.end : Number((cursor + totalDuration * ratio).toFixed(2));
       result.push({
         id: `cue_${Date.now()}_${seq++}`,
         start: Number(cursor.toFixed(2)),
-        end: Math.max(Number((cursor + 0.25).toFixed(2)), chunkEnd),
+        end: Math.max(Number((cursor + 0.2).toFixed(2)), chunkEnd),
         text: chunk,
       });
       cursor = chunkEnd;

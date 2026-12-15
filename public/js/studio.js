@@ -27,6 +27,7 @@ const state = {
   localFile: null,
   localObjectUrl: "",
   language: "auto",
+  maxWordsPerLine: 4,
   subtitles: [],
   style: { ...DEFAULT_STYLE },
   activeCueIndex: 0,
@@ -88,6 +89,7 @@ const el = {
   // Section 2: Editor
   cueCountBadge: document.getElementById("cue-count-badge"),
   btnAddCue: document.getElementById("btn-add-cue"),
+  wordsPerLineSelect: document.getElementById("words-per-line-select"),
   btnRebalance: document.getElementById("btn-rebalance"),
   searchCues: document.getElementById("search-cues"),
   subtitleList: document.getElementById("subtitle-list"),
@@ -526,7 +528,7 @@ function renderSubtitleEditor() {
     if (q && !cue.text.toLowerCase().includes(q)) return;
 
     const words = countWords(cue.text);
-    const isOver = words > 4;
+    const isOver = words > state.maxWordsPerLine;
 
     const card = document.createElement("div");
     card.className = `cue-card${index === state.activeCueIndex ? " active" : ""}`;
@@ -545,7 +547,7 @@ function renderSubtitleEditor() {
           <span class="time-sep">→</span>
           <input type="text" class="time-input js-end" value="${formatDisplayTime(cue.end)}" aria-label="เวลาสิ้นสุด" title="เวลาสิ้นสุด (MM:SS.cc)" />
           <button type="button" class="icon-btn js-preview-cue" title="ดูพรีวิวบรรทัดนี้" style="width:24px;height:24px;font-size:0.7rem;">▶</button>
-          <span class="word-count-pill${isOver ? " over" : ""}" title="แนะนำไม่เกิน 3-4 คำเพื่อให้อ่านง่าย">${words} คำ</span>
+          <span class="word-count-pill${isOver ? " over" : ""}" title="แนะนำไม่เกิน ${state.maxWordsPerLine} คำต่อบรรทัดตามที่เลือก">${words} คำ</span>
         </div>
         <input type="text" class="cue-text-input js-text" value="${escapeHtml(cue.text)}" placeholder="พิมพ์ข้อความซับ..." aria-label="ข้อความซับบรรทัดที่ ${index + 1}" />
       </div>
@@ -576,7 +578,7 @@ function renderSubtitleEditor() {
       state.subtitles[index].text = textInput.value;
       const w = countWords(textInput.value);
       wordPill.textContent = `${w} คำ`;
-      wordPill.classList.toggle("over", w > 4);
+      wordPill.classList.toggle("over", w > state.maxWordsPerLine);
       state.activeCueIndex = index;
       renderLivePreview();
       markDirty();
@@ -770,7 +772,7 @@ async function runGeminiTranscription() {
   state.isTranscribing = true;
   el.btnGenerateSub.disabled = true;
   el.transcribeProgress.classList.remove("hidden");
-  el.transcribeStatusText.textContent = "กำลังอัปโหลดไฟล์และถอดเสียงด้วย Gemini AI (แบ่งคำ 3–4 คำ)...";
+  el.transcribeStatusText.textContent = `กำลังอัปโหลดและถอดเสียงด้วย Gemini AI (สูงสุด ${state.maxWordsPerLine} คำ/บรรทัด)...`;
 
   try {
     const resp = await fetch("/api/transcribe", {
@@ -780,6 +782,7 @@ async function runGeminiTranscription() {
         "X-File-Name": encodeURIComponent(state.localFile.name),
         "X-Language": el.languageSelect.value,
         "X-Model": el.modelSelect.value,
+        "X-Max-Words": String(state.maxWordsPerLine),
       },
       body: state.localFile,
     });
@@ -1204,13 +1207,20 @@ function bindEvents() {
 
   // Editor toolbar
   el.btnAddCue.addEventListener("click", () => addCueAt(state.subtitles.length));
+  el.wordsPerLineSelect.addEventListener("change", () => {
+    state.maxWordsPerLine = Math.max(2, Math.min(5, Number(el.wordsPerLineSelect.value) || 4));
+    el.btnRebalance.textContent = `✂️ จัดใหม่ (${state.maxWordsPerLine} คำ)`;
+    if (state.subtitles.length > 0) {
+      renderSubtitleEditor();
+    }
+  });
   el.btnRebalance.addEventListener("click", () => {
     if (state.subtitles.length === 0) return;
-    state.subtitles = rebalanceSubtitles(state.subtitles, 4);
+    state.subtitles = rebalanceSubtitles(state.subtitles, state.maxWordsPerLine);
     state.activeCueIndex = 0;
     markDirty();
     renderSubtitleEditor();
-    showToast("จัดบรรทัดใหม่ไม่เกิน 3–4 คำเรียบร้อย!", "success");
+    showToast(`จัดบรรทัดใหม่ไม่เกิน ${state.maxWordsPerLine} คำ/บรรทัดเรียบร้อย!`, "success");
   });
   el.searchCues.addEventListener("input", () => {
     state.searchQuery = el.searchCues.value;

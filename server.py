@@ -442,6 +442,7 @@ def transcribe_with_gemini(
     language: str,
     model: str,
     api_key: str,
+    max_words: int = 4,
 ) -> dict:
     ext = media_path.suffix.lower()
     upload_path = media_path
@@ -469,12 +470,15 @@ def transcribe_with_gemini(
             "auto": "ตรวจจับภาษาอัตโนมัติ (รองรับทั้งไทย อังกฤษ และพูดปนกัน)",
         }.get(language, "ตรวจจับภาษาอัตโนมัติ")
 
+        max_words = max(2, min(5, int(max_words or 4)))
+        min_words = max(1, max_words - 1)
+
         prompt = (
             "คุณคือผู้เชี่ยวชาญด้านการทำคำบรรยาย (Subtitle) สไตล์โซเชียลมีเดียระดับมืออาชีพ\n"
             f"ภาษาเป้าหมาย: {lang_hint}\n\n"
             "งานของคุณ:\n"
             "1. ถอดเสียงพูดทั้งหมดในไฟล์นี้อย่างแม่นยำตามเสียงจริง พร้อมระบุเวลาเริ่มต้น (start) และเวลาสิ้นสุด (end) เป็นวินาทีทศนิยม 2 ตำแหน่ง\n"
-            "2. แบ่งแต่ละบรรทัดซับให้สั้น กระชับ อ่านง่าย รู้เรื่อง โดยจำกัด **ไม่เกิน 3-4 คำต่อบรรทัด** (เช่น ภาษาไทยแบ่งเป็นกลุ่มคำความหมายสมบูรณ์ 3-4 คำ ห้ามตัดกลางคำ และไม่ปล่อยคำลอยที่อ่านไม่รู้เรื่อง)\n"
+            f"2. แบ่งแต่ละบรรทัดซับให้สั้น กระชับ อ่านง่าย รู้เรื่อง โดยจำกัด **บรรทัดละประมาณ {min_words}–{max_words} คำ (ไม่เกิน {max_words} คำต่อบรรทัด)** (แบ่งตามกลุ่มคำความหมายสมบูรณ์ ห้ามตัดกลางคำ และไม่ปล่อยคำลอยที่อ่านไม่รู้เรื่อง)\n"
             "3. เรียงเวลาจากน้อยไปมาก ไม่ให้เวลาซ้อนทับกัน และครอบคลุมตั้งแต่คำแรกจนจบเสียง\n"
             "4. ตอบกลับเป็น JSON ตาม Schema เท่านั้น ห้ามเพิ่มข้อความอธิบายอื่น"
         )
@@ -585,7 +589,7 @@ class AutoSubHandler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
         self.send_header(
             "Access-Control-Allow-Headers",
-            "Content-Type, X-File-Name, X-Language, X-Model, X-Api-Key",
+            "Content-Type, X-File-Name, X-Language, X-Model, X-Api-Key, X-Max-Words",
         )
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -975,6 +979,10 @@ class AutoSubHandler(BaseHTTPRequestHandler):
         api_key = get_effective_api_key(self.headers.get("X-Api-Key", ""))
         language = (self.headers.get("X-Language") or "auto").strip()
         model = (self.headers.get("X-Model") or get_setting("default_model", DEFAULT_MODEL)).strip()
+        try:
+            max_words = max(2, min(5, int(self.headers.get("X-Max-Words") or 4)))
+        except (TypeError, ValueError):
+            max_words = 4
 
         try:
             dest_path, safe_name, stored_name, length, media_type = self.save_uploaded_stream()
@@ -999,7 +1007,7 @@ class AutoSubHandler(BaseHTTPRequestHandler):
             )
 
         try:
-            result = transcribe_with_gemini(dest_path, safe_name, language, model, api_key)
+            result = transcribe_with_gemini(dest_path, safe_name, language, model, api_key, max_words)
         except Exception as e:
             return self.send_json(
                 {

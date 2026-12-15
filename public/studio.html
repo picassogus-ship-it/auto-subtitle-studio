@@ -118,7 +118,7 @@
             <div>
               <h2 id="sec2-title" class="section-title">แก้ไขและจัดเรียงข้อความ Subtitle</h2>
               <div class="section-hint">
-                เริ่มต้นบรรทัดละ 3–4 คำอ่านง่าย • แก้ไข เพิ่ม ลบ หรือลากสลับตำแหน่งได้
+                เลือกจำนวนคำได้ 2–5 คำ/บรรทัด • แก้ไข เพิ่ม ลบ หรือลากสลับตำแหน่งได้
               </div>
             </div>
           </div>
@@ -130,8 +130,14 @@
             <button type="button" id="btn-add-cue" class="btn btn-secondary btn-sm">
               + เพิ่มบรรทัด
             </button>
-            <button type="button" id="btn-rebalance" class="btn btn-ghost btn-sm" title="แบ่งคำใหม่ให้อัตโนมัติไม่เกิน 3-4 คำต่อบรรทัด">
-              ✂️ จัดใหม่ 3–4 คำ
+            <select id="words-per-line-select" class="compact-select" aria-label="จำนวนคำต่อบรรทัด" title="เลือกจำนวนคำสูงสุดต่อบรรทัด (2–5 คำ)">
+              <option value="2">2 คำ / บรรทัด</option>
+              <option value="3">3 คำ / บรรทัด</option>
+              <option value="4" selected>4 คำ / บรรทัด (แนะนำ)</option>
+              <option value="5">5 คำ / บรรทัด</option>
+            </select>
+            <button type="button" id="btn-rebalance" class="btn btn-ghost btn-sm" title="แบ่งคำใหม่ให้อัตโนมัติตามจำนวนคำที่เลือก">
+              ✂️ จัดใหม่ (4 คำ)
             </button>
           </div>
           <div class="editor-tools-right">
