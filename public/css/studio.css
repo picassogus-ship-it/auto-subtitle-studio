@@ -735,6 +735,7 @@
 .cue-actions-col {
   display: flex;
   flex-direction: column;
+  align-items: flex-end;
   gap: 4px;
 }
 
@@ -750,6 +751,12 @@
   cursor: pointer;
   font-size: 0.82rem;
   transition: all 0.15s ease;
+}
+
+.icon-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 
 .icon-btn:hover:not(:disabled) {

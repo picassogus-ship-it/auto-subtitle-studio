@@ -541,12 +541,13 @@ function renderSubtitleEditor() {
     const card = document.createElement("div");
     card.className = `cue-card${index === state.activeCueIndex ? " active" : ""}`;
     card.dataset.index = String(index);
-    card.draggable = true;
+    // Keep draggable OFF by default so mouse text selection inside inputs works normally!
+    card.draggable = false;
 
     card.innerHTML = `
       <div class="cue-drag-col">
         <span class="cue-index">#${index + 1}</span>
-        <div class="drag-handle" title="ลากเพื่อสลับตำแหน่งบรรทัด" aria-label="ลากสลับตำแหน่ง">⋮⋮</div>
+        <div class="drag-handle" title="กดค้างที่ปุ่มนี้เพื่อลากสลับตำแหน่งบรรทัด" aria-label="ลากสลับตำแหน่ง">⋮⋮</div>
       </div>
 
       <div class="cue-body">
@@ -566,7 +567,13 @@ function renderSubtitleEditor() {
           <button type="button" class="icon-btn js-move-down" title="สลับลงด้านล่าง" ${index === state.subtitles.length - 1 ? "disabled" : ""}>↓</button>
         </div>
         <div class="cue-mini-row">
-          <button type="button" class="icon-btn js-insert" title="เพิ่มบรรทัดต่อท้าย">+</button>
+          <button type="button" class="icon-btn js-duplicate" title="คัดลอกก้อนนี้ (Duplicate)" aria-label="คัดลอกก้อนนี้">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn js-insert" title="เพิ่มบรรทัดว่างต่อท้าย">+</button>
           <button type="button" class="icon-btn danger js-delete" title="ลบบรรทัดนี้">🗑</button>
         </div>
       </div>
@@ -621,17 +628,44 @@ function renderSubtitleEditor() {
 
     card.querySelector(".js-move-up").addEventListener("click", () => swapCueOrder(index, index - 1));
     card.querySelector(".js-move-down").addEventListener("click", () => swapCueOrder(index, index + 1));
+    card.querySelector(".js-duplicate").addEventListener("click", () => duplicateCueAt(index));
     card.querySelector(".js-insert").addEventListener("click", () => addCueAt(index + 1));
     card.querySelector(".js-delete").addEventListener("click", () => deleteCueAt(index));
 
-    // HTML5 Drag & Drop (Desktop)
+    // Handle-ONLY Drag & Drop (Desktop): arm draggable ONLY when pressing .drag-handle
+    const handle = card.querySelector(".drag-handle");
+    let dragArmedFromHandle = false;
+
+    const disarmDrag = () => {
+      dragArmedFromHandle = false;
+      card.draggable = false;
+    };
+
+    handle.addEventListener("mousedown", () => {
+      dragArmedFromHandle = true;
+      card.draggable = true;
+    });
+    handle.addEventListener("mouseup", disarmDrag);
+    card.addEventListener("mouseleave", () => {
+      if (draggedIndex === null) disarmDrag();
+    });
+
     card.addEventListener("dragstart", (e) => {
+      if (!dragArmedFromHandle) {
+        e.preventDefault();
+        disarmDrag();
+        return;
+      }
       draggedIndex = index;
       card.classList.add("dragging");
       e.dataTransfer.effectAllowed = "move";
+      if (e.dataTransfer.setDragImage) {
+        e.dataTransfer.setDragImage(card, 22, 22);
+      }
     });
     card.addEventListener("dragend", () => {
       draggedIndex = null;
+      disarmDrag();
       card.classList.remove("dragging");
       el.subtitleList.querySelectorAll(".drag-over").forEach((n) => n.classList.remove("drag-over"));
     });
@@ -650,8 +684,7 @@ function renderSubtitleEditor() {
       }
     });
 
-    // Touch Drag Support on Handle (iPad & Smartphone)
-    const handle = card.querySelector(".drag-handle");
+    // Touch Drag Support on Handle ONLY (iPad & Smartphone)
     let touchStartY = 0;
     handle.addEventListener("touchstart", (e) => {
       if (e.touches.length !== 1) return;
@@ -725,6 +758,31 @@ function addCueAt(insertIdx) {
   state.activeCueIndex = insertIdx;
   markDirty();
   renderSubtitleEditor();
+}
+
+function duplicateCueAt(idx) {
+  const source = state.subtitles[idx];
+  if (!source) return;
+  const cloned = {
+    id: `cue_${Date.now()}_${Math.random().toString(16).slice(2, 6)}`,
+    start: Number(source.start),
+    end: Number(source.end),
+    text: source.text,
+  };
+  state.subtitles.splice(idx + 1, 0, cloned);
+  state.activeCueIndex = idx + 1;
+  markDirty();
+  renderSubtitleEditor();
+  // Focus duplicated line input so user can edit immediately if desired
+  const cards = el.subtitleList.querySelectorAll(".cue-card");
+  for (const c of cards) {
+    if (Number(c.dataset.index) === idx + 1) {
+      const inp = c.querySelector(".js-text");
+      if (inp) inp.focus();
+      break;
+    }
+  }
+  showToast(`คัดลอกก้อนซับ #${idx + 1} เรียบร้อย`, "success");
 }
 
 function deleteCueAt(idx) {
