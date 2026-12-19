@@ -104,9 +104,21 @@
           </button>
         </div>
 
-        <div id="transcribe-progress" class="transcribe-progress hidden" role="status">
-          <div class="spinner" aria-hidden="true"></div>
-          <span id="transcribe-status-text">กำลังอัปโหลดและถอดเสียงด้วย Gemini AI...</span>
+        <div id="transcribe-progress" class="transcribe-progress hidden" role="status" aria-live="polite">
+          <div class="progress-head-row">
+            <div class="progress-title-wrap">
+              <span class="progress-pulse-dot" aria-hidden="true"></span>
+              <span id="transcribe-status-text">กำลังเตรียมอัปโหลดไฟล์...</span>
+            </div>
+            <span id="transcribe-percent" class="progress-percent-badge">0%</span>
+          </div>
+          <div class="progress-track" aria-hidden="true">
+            <div id="transcribe-bar-fill" class="progress-bar-fill" style="width: 0%;"></div>
+          </div>
+          <div class="progress-foot-row">
+            <span id="transcribe-detail-text">คำนวณความคืบหน้าตามไฟล์จริง</span>
+            <span id="transcribe-elapsed">0 วิ</span>
+          </div>
         </div>
       </section>
 

@@ -85,6 +85,10 @@ const el = {
   btnGenerateSub: document.getElementById("btn-generate-sub"),
   transcribeProgress: document.getElementById("transcribe-progress"),
   transcribeStatusText: document.getElementById("transcribe-status-text"),
+  transcribePercent: document.getElementById("transcribe-percent"),
+  transcribeBarFill: document.getElementById("transcribe-bar-fill"),
+  transcribeDetailText: document.getElementById("transcribe-detail-text"),
+  transcribeElapsed: document.getElementById("transcribe-elapsed"),
 
   // Section 2: Editor
   cueCountBadge: document.getElementById("cue-count-badge"),
@@ -767,6 +771,114 @@ function handleFileSelected(file) {
   showToast(`พร้อมสร้างซับจากไฟล์ "${file.name}" แล้ว`, "success");
 }
 
+function probeLocalMediaDuration(objectUrl, mediaType) {
+  return new Promise((resolve) => {
+    // Check already-loaded preview element first
+    const active = getActiveMediaElement();
+    if (active && Number.isFinite(active.duration) && active.duration > 0.1) {
+      return resolve(active.duration);
+    }
+    if (!objectUrl) return resolve(0);
+    const probeEl = document.createElement(mediaType === "video" ? "video" : "audio");
+    probeEl.preload = "metadata";
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      probeEl.removeAttribute("src");
+      resolve(Number.isFinite(val) && val > 0.1 ? val : 0);
+    };
+    const timer = setTimeout(() => finish(0), 1500);
+    probeEl.onloadedmetadata = () => {
+      clearTimeout(timer);
+      finish(probeEl.duration);
+    };
+    probeEl.onerror = () => {
+      clearTimeout(timer);
+      finish(0);
+    };
+    probeEl.src = objectUrl;
+  });
+}
+
+function setTranscribeProgressUI(percent, titleText, detailText = "") {
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  if (el.transcribePercent) el.transcribePercent.textContent = `${clamped}%`;
+  if (el.transcribeBarFill) el.transcribeBarFill.style.width = `${clamped}%`;
+  if (titleText) el.transcribeStatusText.textContent = titleText;
+  if (el.transcribeDetailText && detailText !== null) {
+    el.transcribeDetailText.textContent = detailText;
+  }
+}
+
+function uploadMediaAndStartJob(file, headers, onUploadProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/api/transcribe?async=1", true);
+    Object.entries(headers).forEach(([k, v]) => xhr.setRequestHeader(k, v));
+
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable && e.total > 0 && onUploadProgress) {
+        onUploadProgress(e.loaded, e.total);
+      }
+    };
+
+    xhr.onload = () => {
+      let parsed = {};
+      try {
+        parsed = JSON.parse(xhr.responseText || "{}");
+      } catch {
+        return reject(new Error("เซิร์ฟเวอร์ตอบกลับผิดรูปแบบ"));
+      }
+      resolve({ status: xhr.status, ok: xhr.status >= 200 && xhr.status < 300, data: parsed });
+    };
+
+    xhr.onerror = () => reject(new Error("การเชื่อมต่อขาดหายระหว่างอัปโหลดไฟล์"));
+    xhr.send(file);
+  });
+}
+
+async function pollTranscribeJobUntilDone(jobId) {
+  while (true) {
+    await new Promise((r) => setTimeout(r, 350));
+    const resp = await fetch(`/api/transcribe/status/${encodeURIComponent(jobId)}`, {
+      cache: "no-store",
+    });
+    const job = await resp.json();
+    if (!resp.ok || !job.ok) {
+      throw new Error(job.error || "ไม่สามารถอ่านสถานะการประมวลผลได้");
+    }
+
+    const pct = Number(job.percent) || 20;
+    if (job.status === "processing") {
+      let title = "กำลังประมวลผลเสียงด้วย Gemini AI...";
+      if (job.phase === "extracting") {
+        title = "กำลังสกัดและเตรียมไฟล์เสียงความเร็วสูง...";
+      } else if (job.phase === "finalizing") {
+        title = "กำลังรวมบรรทัดและจัดเรียงเวลาซับ...";
+      } else if (job.chunksTotal > 1) {
+        title = `กำลังแกะเสียงพร้อมกัน ${job.chunksTotal} ช่วง (${job.chunksDone || 0}/${job.chunksTotal} ช่วงเสร็จแล้ว)`;
+      } else {
+        title = "Gemini AI กำลังแกะเสียงแบบเรียลไทม์...";
+      }
+      setTranscribeProgressUI(pct, title, job.stageText || "");
+      continue;
+    }
+
+    if (job.status === "failed") {
+      const errResult = job.result || {};
+      const err = new Error(job.error || errResult.error || "ถอดเสียงไม่สำเร็จ");
+      err.payload = errResult;
+      throw err;
+    }
+
+    if (job.status === "completed") {
+      setTranscribeProgressUI(100, "แกะเสียงเสร็จสมบูรณ์ 100%!", job.stageText || "");
+      return job.result;
+    }
+  }
+}
+
 async function runGeminiTranscription() {
   if (!state.localFile) {
     showToast("กรุณาเลือกไฟล์เสียงหรือวิดีโอก่อนครับ", "warning");
@@ -776,32 +888,61 @@ async function runGeminiTranscription() {
   state.isTranscribing = true;
   el.btnGenerateSub.disabled = true;
   el.transcribeProgress.classList.remove("hidden");
-  el.transcribeStatusText.textContent = `กำลังอัปโหลดและถอดเสียงด้วย Gemini AI (สูงสุด ${state.maxWordsPerLine} คำ/บรรทัด)...`;
+
+  const startedAt = Date.now();
+  if (el.transcribeElapsed) el.transcribeElapsed.textContent = "0 วิ";
+  const elapsedTimer = setInterval(() => {
+    const sec = Math.floor((Date.now() - startedAt) / 1000);
+    if (el.transcribeElapsed) {
+      el.transcribeElapsed.textContent = sec >= 60 ? `${Math.floor(sec / 60)} นาที ${sec % 60} วิ` : `${sec} วิ`;
+    }
+  }, 500);
+
+  setTranscribeProgressUI(
+    1,
+    "กำลังเริ่มอัปโหลดไฟล์...",
+    `0 KB / ${formatBytes(state.localFile.size)}`
+  );
 
   try {
-    const resp = await fetch("/api/transcribe", {
-      method: "POST",
-      headers: {
+    const localDuration = await probeLocalMediaDuration(state.localObjectUrl, state.mediaType);
+
+    const startResp = await uploadMediaAndStartJob(
+      state.localFile,
+      {
         "Content-Type": "application/octet-stream",
         "X-File-Name": encodeURIComponent(state.localFile.name),
         "X-Language": el.languageSelect.value,
         "X-Model": el.modelSelect.value,
         "X-Max-Words": String(state.maxWordsPerLine),
+        "X-Media-Duration": String(localDuration || 0),
       },
-      body: state.localFile,
-    });
-
-    const data = await resp.json();
-
-    if (!resp.ok || !data.ok) {
-      if (data.mediaFile) {
-        state.mediaFile = data.mediaFile;
-        state.mediaUrl = data.mediaUrl;
+      (loaded, total) => {
+        const uploadRatio = Math.min(1, loaded / total);
+        const pct = Math.max(1, Math.round(uploadRatio * 18)); // 1% -> 18% real bytes uploaded
+        setTranscribeProgressUI(
+          pct,
+          uploadRatio < 1 ? "กำลังอัปโหลดไฟล์ขึ้นเซิร์ฟเวอร์..." : "อัปโหลดครบแล้ว กำลังสกัดเสียง...",
+          `${formatBytes(loaded)} / ${formatBytes(total)}`
+        );
       }
-      if (data.needsApiKey) {
+    );
+
+    if (!startResp.ok || !startResp.data.ok) {
+      const errData = startResp.data || {};
+      if (errData.mediaFile) {
+        state.mediaFile = errData.mediaFile;
+        state.mediaUrl = errData.mediaUrl;
+      }
+      if (errData.needsApiKey) {
         openSettingsModal();
       }
-      throw new Error(data.error || "ถอดเสียงไม่สำเร็จ");
+      throw new Error(errData.error || "เริ่มงานถอดเสียงไม่สำเร็จ");
+    }
+
+    let data = startResp.data;
+    if (data.jobId) {
+      data = await pollTranscribeJobUntilDone(data.jobId);
     }
 
     state.fileName = data.fileName;
@@ -817,13 +958,24 @@ async function runGeminiTranscription() {
       loadMediaSource(state.mediaUrl, state.mediaType, state.fileName);
     }
 
+    const totalSecUsed = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+    await new Promise((r) => setTimeout(r, 420)); // Let user see 100% completion bar cleanly
+
     markDirty();
     renderSubtitleEditor();
-    showToast(`สร้าง Subtitle สำเร็จ ${state.subtitles.length} บรรทัด! ตรวจสอบแก้ไขและกดบันทึกได้เลย`, "success");
+    showToast(
+      `สร้าง Subtitle สำเร็จ ${state.subtitles.length} บรรทัด ใน ${totalSecUsed} วินาที!`,
+      "success"
+    );
     await syncFromServer(true);
   } catch (err) {
+    if (err.payload?.mediaFile) {
+      state.mediaFile = err.payload.mediaFile;
+      state.mediaUrl = err.payload.mediaUrl;
+    }
     showToast(err.message || "เกิดข้อผิดพลาดระหว่างสร้างซับ", "error");
   } finally {
+    clearInterval(elapsedTimer);
     state.isTranscribing = false;
     el.btnGenerateSub.disabled = !state.localFile;
     el.transcribeProgress.classList.add("hidden");
